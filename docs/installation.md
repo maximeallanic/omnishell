@@ -16,7 +16,7 @@ From a terminal inside your GNOME session, as your normal user:
 curl -fsSL https://raw.githubusercontent.com/maximeallanic/omnishell/main/install.sh | bash
 ```
 
-This downloads the release pinned in `install.sh` (`v0.1.1`) over HTTPS, checks it against the sha256 written next
+This downloads the release pinned in `install.sh` (`v0.2.0`) over HTTPS, checks it against the sha256 written next
 to it before unpacking anything, and runs its installer. A mismatch stops with nothing installed, and an `install.sh`
 that pins no release yet refuses and gives the clone command. The download is removed afterwards. The installer:
 
@@ -145,7 +145,7 @@ you skipped it) or `systemctl --user restart omnishell-daemon`, and check with `
 | `~/.config/systemd/user/omnishell-daemon.service` | The background service |
 | `~/.local/share/dbus-1/services/io.github.maximeallanic.Omnishell.service` | D-Bus activation of the daemon |
 | `~/.local/share/applications/io.github.maximeallanic.OmnishellPanel.desktop`, `~/.local/share/icons/…` | Launcher entry and icon of the drawer |
-| `~/.cache/omnishell/`, `~/.local/state/omnishell/` | Browser history copy, offline task queue, summary state |
+| `~/.cache/omnishell/`, `~/.local/state/omnishell/` | Offline task queue, summary state |
 
 Nothing is written outside your home directory, except the packages you agree to install.
 

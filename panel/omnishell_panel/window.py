@@ -13,6 +13,7 @@ from .bridge import SpeechBridge  # noqa: E402
 from .i18n import _  # noqa: E402
 from .network import NetworkWatcher  # noqa: E402
 from .readiness import STALL_MS, Readiness  # noqa: E402
+from .safety import MicGuard, may_open_externally, private_dir, scheme, stays_in_panel  # noqa: E402
 
 HERE = Path(__file__).parent
 APP_ID = "io.github.maximeallanic.OmnishellPanel"
@@ -37,6 +38,9 @@ class PanelWindow(Adw.ApplicationWindow):
         super().__init__(application=app, title="Gemini", default_width=600, default_height=900)
         self.add_css_class("omnishell-panel")
         self.test = test
+        if not test:
+            private_dir(PROFILE.parent)  # cookies and page data are readable by the owner only
+            private_dir(PROFILE)
         session = (WebKit.NetworkSession.new_ephemeral() if test else
                    WebKit.NetworkSession.new(str(PROFILE / "data"), str(PROFILE / "cache")))
         if not test:
@@ -44,6 +48,8 @@ class PanelWindow(Adw.ApplicationWindow):
                 str(PROFILE / "cookies.sqlite"), WebKit.CookiePersistentStorage.SQLITE)
         self.view = WebKit.WebView(network_session=session)
         self._setup_view(self.view)
+        self.mic = MicGuard(self.view, WebKit.MediaCaptureState)
+        self.connect("close-request", lambda _w: self.mic.hide() or False)  # closing hides the panel too
         self.allow_origins = allow_origins
         ucm = self.view.get_user_content_manager()
         ucm.add_script(WebKit.UserScript.new(
@@ -142,6 +148,7 @@ class PanelWindow(Adw.ApplicationWindow):
         """Maps the window; done(state) once the view has something to show (readiness.py)."""
         if self.readiness.problem and self.watcher.online:
             self._load()  # the user asks for the drawer: one new attempt, awaited like the first load
+        self.mic.show()
         self.present()
 
         def answered(state):
@@ -151,6 +158,7 @@ class PanelWindow(Adw.ApplicationWindow):
 
     def request_hide(self):
         self.readiness.cancel()
+        self.mic.hide()
         self.set_visible(False)
 
     # --- WebView -----------------------------------------------------------
@@ -158,7 +166,7 @@ class PanelWindow(Adw.ApplicationWindow):
         s = view.get_settings()
         s.set_enable_media_stream(True)
         s.set_enable_webrtc(True)
-        s.set_enable_developer_extras(True)
+        s.set_enable_developer_extras(self.test)  # the inspector is a way into the signed-in page
         view.connect("permission-request", self._on_permission)
         view.connect("decide-policy", self._on_policy)
         view.connect("create", self._on_create)
@@ -174,19 +182,28 @@ class PanelWindow(Adw.ApplicationWindow):
             return False
         action = decision.get_navigation_action()
         uri = action.get_request().get_uri()
-        if uri.startswith("file:") or host(uri) in IN_PANEL_HOSTS:
+        if stays_in_panel(uri, host(uri), IN_PANEL_HOSTS, self.test):
             return False
         if kind == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION or \
                 action.get_navigation_type() == WebKit.NavigationType.LINK_CLICKED:
-            Gtk.UriLauncher.new(uri).launch(self, None, None, None)
+            self._open_external(uri)
+            decision.ignore()
+            return True
+        if scheme(uri) == "file":  # a page may not navigate the panel to a local file
             decision.ignore()
             return True
         return False
 
+    def _open_external(self, uri):
+        if may_open_externally(uri):
+            Gtk.UriLauncher.new(uri).launch(self, None, None, None)
+        else:
+            self._log(f"BLOCKED-URI: {GLib.uri_parse_scheme(uri) or 'no-scheme'}")
+
     def _on_create(self, view, action):
         uri = action.get_request().get_uri()
         if host(uri) != "accounts.google.com":
-            Gtk.UriLauncher.new(uri).launch(self, None, None, None)
+            self._open_external(uri)
             return None
         child = WebKit.WebView(related_view=view)
         self._setup_view(child)

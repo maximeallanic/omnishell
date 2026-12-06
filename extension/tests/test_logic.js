@@ -1,5 +1,5 @@
 // Run: gjs -m tests/test_logic.js (from extension/)
-import {DRAWER_INITIAL, drawerNext, formatDay, linearIndicator, localeTags, drawerGeometry, drawerPosition, activation, fallbackItems, geminiAvailable, shouldHideOnFocus, groupItems, nextRespawnDelay, panelGeometry, pillText, taskRows} from '../omnishell@maximeallanic.github.io/logic.js';
+import {DRAWER_INITIAL, drawerNext, formatDay, linearIndicator, localeTags, drawerGeometry, drawerPosition, activation, fallbackItems, geminiAvailable, shouldHideOnFocus, groupItems, nextRespawnDelay, panelGeometry, pillText, taskRows, isOpenable} from '../omnishell@maximeallanic.github.io/logic.js';
 import {format, setGettext} from '../omnishell@maximeallanic.github.io/i18n.js';
 
 function eq(a, b, name) {
@@ -24,9 +24,9 @@ eq(fallbackItems('猫').length > 0, true, 'one ideograph is a query');
 eq(fallbackItems('мир').length > 0, true, 'three Cyrillic letters are a query');
 eq(fallbackItems('chat noir').map(i => i.id), ['google:search', 'google:gemini'], 'fallback ids');
 eq(fallbackItems('chat noir')[0].url, 'https://www.google.com/search?q=chat%20noir', 'search url');
-eq(fallbackItems('chat noir')[0].name, 'Search “chat noir” on Google', 'search label');
-eq(fallbackItems('chat noir')[1].name, 'Ask Gemini: “chat noir”', 'gemini label');
-eq(fallbackItems('  chat   noir ')[1].name, 'Ask Gemini: “chat noir”', 'spaces collapsed');
+eq(fallbackItems('chat noir')[0].name, 'Search “\u2068chat noir\u2069” on Google', 'search label (query isolated for bidi)');
+eq(fallbackItems('chat noir')[1].name, 'Ask Gemini: “\u2068chat noir\u2069”', 'gemini label');
+eq(fallbackItems('  chat   noir ')[1].name, 'Ask Gemini: “\u2068chat noir\u2069”', 'spaces collapsed');
 eq(groupItems([{group: 'google', id: 'a'}, {group: 'chrome', id: 'b'}], 'chrome').map(i => i.id), ['b'], 'group filter');
 
 // --- tasks and voice
@@ -40,7 +40,7 @@ eq(taskRows(Array.from({length: 12}, (_, i) => T('today', `t${i}`)), {account: t
 eq(taskRows(Array.from({length: 12}, (_, i) => T('today', `t${i}`)), {account: true, online: true}).at(-1).kind, 'more', 'truncated: See all');
 eq(taskRows([T('today', 'a')], {account: true, online: false})[0].kind, 'offline', 'offline');
 eq(taskRows([T('today', 'a')], {account: true, online: false})[0].text, 'offline', 'offline label');
-eq(taskRows([T('today', 'a')], {account: true, online: true, multiList: true})[1].subtitle, 'Personal', 'list name');
+eq(taskRows([T('today', 'a')], {account: true, online: true, multiList: true})[1].subtitle, '\u2068Personal\u2069', 'list name (isolated for bidi)');
 eq(taskRows([T('today', 'a')], {account: true, online: true})[1].subtitle, '', 'single list');
 eq(taskRows([T('week', 'w', '2026-10-09')], {account: true, online: true, locales: ['fr-FR']})[1].subtitle, 'ven. 9 oct.', 'date this week');
 eq(formatDay('2026-10-09', ['en-US']), 'Fri, Oct 9', 'English date');
@@ -63,6 +63,12 @@ eq(activation({kind: 'url', url: 'https://github.com/'}), {open: 'https://github
 eq(activation({kind: 'event', url: 'https://cal/e1'}), {open: 'https://cal/e1'}, 'event');
 eq(activation({kind: 'task', url: 'https://tasks.google.com/'}), {open: 'https://tasks.google.com/'}, 'task');
 eq(activation({kind: 'gemini', url: ''}), {gemini: true}, 'gemini');
+eq(activation({kind: 'url', url: 'ssh://host'}), {refused: true}, 'a result that is not web or mail is refused');
+eq(['https://a.b/c', 'http://a.b', 'HTTPS://a.b', 'mailto:x@y.z'].map(isOpenable), [true, true, true, true], 'allowed schemes');
+eq(['file:///etc/passwd', 'ssh://h', 'steam://run/1', 'javascript:alert(1)', 'data:text/html,x', '', 'a.b/c', null].map(isOpenable),
+    [false, false, false, false, false, false, false, false], 'other schemes refused');
+eq(['https://a.b/ c', ' https://a.b', 'https://a.b/\n', 'java\nscript:x'].map(isOpenable), [false, false, false, false], 'control characters hide a scheme');
+eq(isOpenable('https://a.b/東京?q=é'), true, 'non-Latin characters in a url accepted');
 eq(activation({kind: 'new-task', url: ''}), {daemon: true}, 'new task');
 eq(activation({kind: 'setup', url: ''}), {daemon: true}, 'account');
 eq(activation({kind: 'url', url: ''}), {daemon: true}, 'missing url: daemon');
@@ -92,6 +98,9 @@ eq(drawerGeometry(240, 480), {translation: 240, scale: 1}, 'drawer half way');
 eq(drawerGeometry(480, 480), {translation: 0, scale: 1}, 'drawer open');
 eq(drawerGeometry(487.2, 480), {translation: 0, scale: 1.015}, 'overshoot: stuck to the edge, stretched');
 eq(drawerGeometry(-5, 480).translation, 480, 'below 0: hidden');
+eq(drawerGeometry(0, 480, true), {translation: -480, scale: 1}, 'rtl: hidden to the left');
+eq(drawerPosition(-240, 1, 480, true), 240, 'rtl: position read back');
+eq(panelGeometry({x: 0, y: 36, width: 1707, height: 1031}, 600, true).x, 0, 'rtl: drawer on the left edge');
 eq(drawerPosition(240, 1, 480), 240, 'position read back');
 eq(Math.round(drawerPosition(0, 1.015, 480) * 1000) / 1000, 487.2, 'position read back in overshoot');
 eq(linearIndicator(0, 120, 4), {active: 0, trackStart: 0, track: 120}, 'zero level: track only');
@@ -140,6 +149,6 @@ eq(format('Open {url}', {url: 'a$&b$1'}), 'Open a$&b$1', 'format: no replacement
 eq(format('{n} of {missing}', {n: 2}), '2 of {missing}', 'format: unknown placeholder kept');
 const FR = {'Overdue': 'En retard', 'Search “{query}” on Google': 'Rechercher « {query} » sur Google'};
 setGettext(msgid => FR[msgid] ?? msgid, (one, many, n) => (n > 1 ? '{n} sans dates' : '{n} sans date'));
-eq(fallbackItems('chat noir')[0].name, 'Rechercher « chat noir » sur Google', 'translated label');
+eq(fallbackItems('chat noir')[0].name, 'Rechercher « \u2068chat noir\u2069 » sur Google', 'translated label');
 eq(taskRows([T('overdue', 'b'), T('undated', 'c'), T('undated', 'e')], {account: true, online: true})
     .map(r => r.title ?? r.text), ['En retard', 'b', '2 sans dates', 'See all'], 'translated rows and plural');

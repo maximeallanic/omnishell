@@ -27,6 +27,8 @@ NODE = Gio.DBusNodeInfo.new_for_xml(XML)
 IFACES = {i.name: i for i in NODE.interfaces}
 PATH = ROOT + "/Accounts/account_1"
 
+from tests import private_session
+
 
 class FakeGoa:
     """Runs on its own thread and main context, like the real goa-daemon in its own process."""
@@ -34,6 +36,7 @@ class FakeGoa:
     def __init__(self, address):
         self.accounts = {}  # path -> {"provider": str, "attention": bool}
         self.ensure_fails = False
+        self.token_delay = 0.0
         self.calls = []
         self._regs = {}
         ready = threading.Event()
@@ -105,7 +108,13 @@ class FakeGoa:
         if method == "GetManagedObjects":
             inv.return_value(GLib.Variant("(a{oa{sa{sv}}})", ({p: self._props(p) for p in self.accounts},)))
         elif method == "GetAccessToken":
-            inv.return_value(GLib.Variant("(si)", (f"token-{path}", 3600)))
+            reply = GLib.Variant("(si)", (f"token-{path}", 3600))
+            if not self.token_delay:
+                inv.return_value(reply)
+                return
+            src = GLib.timeout_source_new(int(self.token_delay * 1000))
+            src.set_callback(lambda *_: (inv.return_value(reply), False)[1])
+            src.attach(self.ctx)
         elif method == "EnsureCredentials":
             if self.ensure_fails:
                 inv.return_dbus_error("org.gnome.OnlineAccounts.Error.NotAuthorized", "renew the credentials")
@@ -116,12 +125,14 @@ class FakeGoa:
 class TestGoaTokens(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls._private_environ = private_session.enter_private_environ()
         cls.testbus = Gio.TestDBus.new(Gio.TestDBusFlags.NONE)
         cls.testbus.up()
 
     @classmethod
     def tearDownClass(cls):
         cls.testbus.down()
+        private_session.leave_private_environ(cls._private_environ)
 
     def setUp(self):
         self.goa = FakeGoa(self.testbus.get_bus_address())
@@ -194,6 +205,48 @@ class TestGoaTokens(unittest.TestCase):
         with self.assertRaises(GLib.Error) as cm:
             t.refresh()
         self.assertIn("NotAuthorized", cm.exception.message)
+
+    def test_concurrent_token_requests_make_one_goa_call(self):
+        self.goa.add(PATH)
+        t = self.tokens()
+        self.until(t.has_account)
+        self.goa.token_delay = 0.5
+        results = []
+        threads = [threading.Thread(target=lambda: results.append(t.token())) for _ in range(8)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join(5)
+        self.assertEqual(results, [f"token-{PATH}"] * 8)
+        self.assertEqual(self.goa.calls.count("GetAccessToken"), 1)
+
+    def test_concurrent_requests_share_a_failure(self):
+        self.goa.add(PATH)
+        t = self.tokens()
+        self.until(t.has_account)
+        calls = []
+
+        def timed_out(*_):
+            calls.append(1)
+            time.sleep(0.3)
+            raise GLib.Error.new_literal(Gio.io_error_quark(), "Timeout was reached", Gio.IOErrorEnum.TIMED_OUT)
+
+        t.bus = type("Bus", (), {"call_sync": staticmethod(timed_out)})()
+        errors = []
+
+        def ask():
+            try:
+                t.token()
+            except GLib.Error as e:
+                errors.append(e)
+
+        threads = [threading.Thread(target=ask) for _ in range(6)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join(5)
+        self.assertEqual((len(calls), len(errors)), (1, 6))
+        self.assertTrue(t.has_account())  # a D-Bus timeout says nothing about the account
 
 
 if __name__ == "__main__":

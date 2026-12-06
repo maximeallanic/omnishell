@@ -1,10 +1,12 @@
 // Pure logic of the extension (tested by tests/test_logic.js, without the Shell).
 
-import {_, format, ngettext} from './i18n.js';
+import {_, bidiIsolate, format, ngettext} from './i18n.js';
 
-export function panelGeometry(workArea, width) {
+// The drawer sits on the end edge of the work area: the right one in a left-to-right language, the left one in a
+// right-to-left language (rtl: Clutter's default text direction is RTL).
+export function panelGeometry(workArea, width, rtl = false) {
     const w = Math.min(width, workArea.width);
-    return {x: workArea.x + workArea.width - w, y: workArea.y, width: w, height: workArea.height};
+    return {x: rtl ? workArea.x : workArea.x + workArea.width - w, y: workArea.y, width: w, height: workArea.height};
 }
 
 // failures: timestamps (ms) of the failures, the one that just happened included.
@@ -27,9 +29,9 @@ export function fallbackItems(query, {gemini = true} = {}) {
     if (!longEnough(q))
         return [];
     return groupItems([
-        {group: 'google', id: 'google:search', name: format(_('Search “{query}” on Google'), {query: q}), description: '',
+        {group: 'google', id: 'google:search', name: format(_('Search “{query}” on Google'), {query: bidiIsolate(q)}), description: '',
             icon: 'system-search-symbolic', kind: 'search', url: `https://www.google.com/search?q=${encodeURIComponent(q)}`},
-        {group: 'google', id: 'google:gemini', name: format(_('Ask Gemini: “{query}”'), {query: q}), description: '',
+        {group: 'google', id: 'google:gemini', name: format(_('Ask Gemini: “{query}”'), {query: bidiIsolate(q)}), description: '',
             icon: 'omnishell-gemini-symbolic', kind: 'gemini', url: ''},
     ], 'google', {gemini});
 }
@@ -108,7 +110,7 @@ export function taskRows(tasks, {account = true, online = true, multiList = fals
                 break;
             }
             const date = bucket !== 'today' && t.due ? formatDay(t.due, locales) : '';
-            rows.push({kind: 'task', title: t.title, subtitle: [date, multiList ? t.list_title : ''].filter(Boolean).join(' · '),
+            rows.push({kind: 'task', title: t.title, subtitle: [date, multiList ? bidiIsolate(t.list_title) : ''].filter(Boolean).join(' · '),
                 id: t.id, list: t.list, link: t.link});
             shown++;
         }
@@ -132,13 +134,24 @@ export function pillText(state) {
     }[state] ?? (state.startsWith('error:') ? _('Transcription failed') : '');
 }
 
+// URLs the extension may hand to the desktop: http, https and mailto, and nothing containing a character of code <= 0x20
+// or 0x7f (they hide a scheme from the check). Same rule as the daemon (omnibox.is_openable): an address read from
+// Chrome bookmarks, history or a web page must not start another program (ssh:, steam:...) or read local files (file:).
+const OPENABLE_SCHEMES = new Set(['http', 'https', 'mailto']);
+export function isOpenable(url) {
+    if (typeof url !== 'string' || /[\u0000-\u0020\u007f]/.test(url))
+        return false;
+    const scheme = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(url);
+    return scheme !== null && OPENABLE_SCHEMES.has(scheme[1].toLowerCase());
+}
+
 // What activating a result does: the extension opens the URL of the item on screen (the daemon only knows its
 // latest search, not necessarily the one on screen after a backspace).
 export function activation(item) {
     if (item.kind === 'gemini')
         return {gemini: true};
     if (['url', 'search', 'event', 'task'].includes(item.kind) && item.url)
-        return {open: item.url};
+        return isOpenable(item.url) ? {open: item.url} : {refused: true};
     return {daemon: true};
 }
 
@@ -151,16 +164,18 @@ export function shouldHideOnFocus(visible, focus) {
 // Drawer = modal navigation drawer of Compose (NavigationDrawer.kt) anchored to the right edge. `position` (px): 0 =
 // hidden, width = open. Beyond that (overshoot of the DefaultSpatial spring) the drawer does not leave the edge: it
 // stretches horizontally from the screen edge (horizontalScaleUp: scaleX = 1 + overshoot / width, pivot on the edge).
-export function drawerGeometry(position, width) {
+// rtl: the drawer is on the left edge, it slides to the left (negative translation) and stretches from that edge.
+export function drawerGeometry(position, width, rtl = false) {
     const w = width > 0 ? width : 1;
     const p = Number.isFinite(position) ? position : 0;
-    return {translation: Math.max(0, w - Math.max(0, p)), scale: p > w ? 1 + (p - w) / w : 1};
+    const hidden = Math.max(0, w - Math.max(0, p));
+    return {translation: rtl ? -hidden : hidden, scale: p > w ? 1 + (p - w) / w : 1};
 }
 
 // Inverse: position read back from the actor.
-export function drawerPosition(translation, scale, width) {
+export function drawerPosition(translation, scale, width, rtl = false) {
     const w = width > 0 ? width : 1;
-    return scale > 1 ? w * scale : w - translation;
+    return scale > 1 ? w * scale : w - (rtl ? -translation : translation);
 }
 
 // M3E determinate linear indicator (LinearProgressIndicatorTokens): width of the indicator, then a gap, then the track

@@ -8,8 +8,8 @@ Search, assistant and tasks for GNOME.
 
 English | [Français](README.fr.md)
 
-**The Google side of a Chromebook, built into GNOME Shell.** Google search and suggestions in the GNOME search,
-Gemini one shortcut away, Google Tasks in the clock menu, and voice questions transcribed on your own computer.
+**The Google side of a Chromebook, built into GNOME Shell.** Google search in the GNOME search (suggestions are
+optional), Gemini one shortcut away, Google Tasks in the clock menu, and voice questions transcribed on your own computer.
 
 <p align="center">
   <img src="screenshots/search-typing.gif" width="880" alt="Typing “gtk docs” in the GNOME search: Google suggestions, Ask Gemini and a matching page from the browser history appear as you type">
@@ -71,7 +71,7 @@ menu, the top bar.
 </table>
 
 <sub>Real captures of this code in a nested GNOME Shell 51 with invented data (the suggestions are canned, which is
-why they read oddly); the drawer is shown signed out. How they were made:
+why they read oddly, and were switched on for the capture: they are off by default); the drawer is shown signed out. How they were made:
 [screenshots/README.md](screenshots/README.md).</sub>
 
 ## Privacy
@@ -80,14 +80,14 @@ Omnishell connects your desktop to Google, so part of what you do goes to Google
 
 | Goes to Google | Stays on your computer |
 |---|---|
-| **What you type in the GNOME search**, from three characters, to `suggestqueries.google.com` for suggestions. On by default; turn **Google suggestions** off in the extension's preferences and nothing is sent as you type. | **Your voice.** Recorded only while the "Listening…" pill or Gemini's microphone is active, transcribed by `whisper-server` on `127.0.0.1`, then dropped. |
-| **Calendar and Tasks requests**, with your GNOME Online Accounts token, to Google's Calendar and Tasks APIs. | **Your browser history and bookmarks**, read from a local copy and matched locally. |
+| **What you type in the GNOME search**, from three characters, to `suggestqueries.google.com` for suggestions. Only if you turn **Google suggestions** on in the extension's preferences (off by default): otherwise nothing is sent as you type. | **Your voice.** Recorded only while the "Listening…" pill or Gemini's microphone is active, transcribed by `whisper-server` on `127.0.0.1`, then dropped. |
+| **Calendar and Tasks requests**, with your GNOME Online Accounts token, to Google's Calendar and Tasks APIs. | **Your browser history and bookmarks**, read in place, read-only, and matched locally. |
 | **Everything you do in the Gemini drawer**, under Google's terms. | **Your credentials**: the Online Accounts token stays in the daemon's memory; the Gemini sign-in is a cookie in the drawer's own profile. |
 | | **Your tasks cache**, so the clock menu works offline. |
 
 No telemetry, no analytics, no server run by this project. The only other download is the speech model, once, from
-Hugging Face, checksum-verified. If you do not want your search keystrokes sent to Google, switch suggestions off in
-the preferences (Extensions app): the search then sends nothing until you pick "Search on Google" or another web
+Hugging Face, checksum-verified. Your search keystrokes are not sent to Google unless you switch suggestions on in
+the preferences (Extensions app): by default the search sends nothing until you pick "Search on Google" or another web
 result. Full details: [docs/privacy.md](docs/privacy.md).
 
 ## Requirements and limitations
@@ -113,7 +113,7 @@ result. Full details: [docs/privacy.md](docs/privacy.md).
   `install.sh` sets up.
 - **Bookmarks and history come from Chromium-family browsers only** (Chrome, Chromium). Firefox is not supported.
 - **The installer speaks English only.** The desktop interface is in English and French.
-- **First release (0.1.1).** Expect rough edges.
+- **Early release (0.2.0).** Expect rough edges.
 
 ## Install
 
@@ -167,7 +167,7 @@ No. It is an independent project, not affiliated with or endorsed by Google ([NO
 No key. The drawer is the Gemini web app with your own account and whatever plan you already have.
 
 **Does it work without a Google account?**
-Partly: search suggestions, keywords, bookmarks and history, the drawer (signed out, with what Google allows then)
+Partly: keywords (and suggestions, if you turn them on), bookmarks and history, the drawer (signed out, with what Google allows then)
 and voice work. Calendar and Tasks need the account.
 
 **What does it add to what GNOME already does?**

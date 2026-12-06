@@ -9,6 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {HUB, call} from './dbus.js';
 import {untilCancelled} from './async.js';
 import {_} from './i18n.js';
+import {activationToken, userLaunchContext} from './launch.js';
 import {activation, fallbackItems, groupItems, longEnough} from './logic.js';
 
 const DEBOUNCE_MS = 150;
@@ -32,6 +33,13 @@ const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAUL
     resolve();
     return GLib.SOURCE_REMOVE;
 }));
+
+// Platform data of an Activate call: an xdg-activation token minted now, from the user's click or key press, so that
+// the daemon can launch the browser with it and have it raised instead of announced.
+function activationData() {
+    const token = activationToken(Gio.AppInfo.get_default_for_type('x-scheme-handler/https', false));
+    return token ? {'activation-token': new GLib.Variant('s', token)} : {};
+}
 
 const normalize = terms => terms.join(' ').split(/\s+/).filter(Boolean).join(' ');
 
@@ -161,9 +169,12 @@ class HubProvider {
         if (what.gemini)
             this._onGemini(normalize(terms));
         else if (what.open)
-            Gio.AppInfo.launch_default_for_uri(what.open, null);
+            // A launch context carries the startup id (XDG_ACTIVATION_TOKEN): without it the browser cannot be raised.
+            Gio.AppInfo.launch_default_for_uri(what.open, userLaunchContext());
+        else if (what.refused)
+            console.warn('omnishell: result URL refused (only http, https and mailto are opened)');
         else
-            call(HUB, 'Activate', new GLib.Variant('(sas)', [item.id, terms]))
+            call(HUB, 'Activate', new GLib.Variant('(sasa{sv})', [item.id, terms, activationData()]))
                 .catch(e => console.warn(`omnishell: Activate failed (${e.message})`));
     }
 }

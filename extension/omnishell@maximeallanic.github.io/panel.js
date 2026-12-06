@@ -16,7 +16,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {PANEL, call} from './dbus.js';
 import {_} from './i18n.js';
 import {DRAWER_INITIAL, drawerNext, nextRespawnDelay, panelGeometry, shouldHideOnFocus} from './logic.js';
-import {drawerMoving, placeDrawer, slideDrawer, stopDrawer} from './drawer-motion.js';
+import {drawerMoving, isRtl, placeDrawer, slideDrawer, stopDrawer} from './drawer-motion.js';
 
 const PANEL_DIR = GLib.build_filenamev([GLib.get_user_data_dir(), 'omnishell', 'panel']);
 const ARGV = ['/usr/bin/python3', '-W', 'ignore', '-m', 'omnishell_panel'];
@@ -268,7 +268,7 @@ export class PanelController {
 
     _geometry() {
         const workArea = Main.layoutManager.getWorkAreaForMonitor(global.display.get_current_monitor());
-        return panelGeometry(workArea, this._settings.get_int('panel-width'));
+        return panelGeometry(workArea, this._settings.get_int('panel-width'), isRtl());
     }
 
     // Monitor unplugged or rearranged: Mutter may move the open window anywhere; stick it back to the right edge.
@@ -277,7 +277,7 @@ export class PanelController {
         if (!this._state.wanted || !w)
             return;
         const workArea = Main.layoutManager.getWorkAreaForMonitor(w.get_monitor());
-        const g = panelGeometry(workArea, this._settings.get_int('panel-width'));
+        const g = panelGeometry(workArea, this._settings.get_int('panel-width'), isRtl());
         w.move_resize_frame(true, g.x, g.y, g.width, g.height);
     }
 

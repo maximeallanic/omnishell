@@ -21,7 +21,7 @@ omnishell-daemon (Python, systemd user service)   omnishell-panel (Python, GTK 4
   Listen, StopListen, CancelListen                    speech-polyfill.js: SpeechRecognition → daemon Listen
   ├─ omnibox.py   web search group: keywords, addresses, suggestion rows
   ├─ suggest.py   suggestion request, gated by the search-suggestions GSettings key
-  ├─ chrome.py    bookmarks and history (a copy of the History database)
+  ├─ chrome.py    bookmarks and history (the History database, opened read-only in place)
   ├─ goa.py       Google token from GNOME Online Accounts
   ├─ google_api.py, calendar.py, tasks.py   Calendar v3 and Tasks v1 REST, offline queue
   ├─ dates.py     dates read with dateparser, shown with Babel, in the session language
@@ -42,7 +42,7 @@ returns what is ready (suggestions, history, events) so that typing never blocks
   replayed when the network returns (GNOME's network monitor); a change Google refuses produces a notification.
 - **Calendar**: the events of the next 30 days, cached five minutes.
 - **Suggestions** come from Google's public suggest endpoint in the session language, only while the extension's
-  `search-suggestions` key is true. The daemon reads that key itself (from the schema compiled in the extension's
+  `search-suggestions` key is true (it is false by default). The daemon reads that key itself (from the schema compiled in the extension's
   folder) and checks it before every request, so no caller can make it send what the user switched off.
 - **Voice.** `Listen()` captures the default microphone with GStreamer, detects the end of speech (energy over a
   calibrated noise floor), encodes WAV in memory and posts it to `whisper-server`, started on demand on a random port of

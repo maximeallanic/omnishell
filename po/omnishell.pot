@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: omnishell\n"
 "Report-Msgid-Bugs-To: https://github.com/maximeallanic/omnishell/issues\n"
-"POT-Creation-Date: 2026-10-20 15:02+0200\n"
+"POT-Creation-Date: 2026-12-06 21:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,7 +22,45 @@ msgstr ""
 msgid "All day"
 msgstr ""
 
-#. Translators: daily summary when there are tasks for today and overdue ones: "3 tasks today, 1 overdue".
+#: daemon/omnishell/errors.py
+msgid "Google is busy or slow to answer. Try again in a moment."
+msgstr ""
+
+#: daemon/omnishell/errors.py
+msgid "Google refused the request. Sign in to your Google account again."
+msgstr ""
+
+#: daemon/omnishell/errors.py
+msgid "This item no longer exists on Google."
+msgstr ""
+
+#: daemon/omnishell/errors.py
+msgid "Google could not process the request."
+msgstr ""
+
+#: daemon/omnishell/errors.py
+msgid "You appear to be offline. Try again when the connection is back."
+msgstr ""
+
+#: daemon/omnishell/errors.py daemon/omnishell/service.py
+#: extension/omnishell@maximeallanic.github.io/logic.js
+msgid "Connect your Google account"
+msgstr ""
+
+#: daemon/omnishell/errors.py
+#: extension/omnishell@maximeallanic.github.io/logic.js
+msgid "Microphone unavailable"
+msgstr ""
+
+#: daemon/omnishell/errors.py
+#: extension/omnishell@maximeallanic.github.io/logic.js
+msgid "Transcription failed"
+msgstr ""
+
+#: daemon/omnishell/errors.py
+msgid "Something went wrong. Try again."
+msgstr ""
+
 #: daemon/omnishell/notify.py
 #, python-brace-format
 msgid "{today}, {overdue}"
@@ -35,7 +73,6 @@ msgid_plural "{n} tasks today"
 msgstr[0] ""
 msgstr[1] ""
 
-#. Translators: second part of "3 tasks today, 1 overdue": the word "task" is not repeated.
 #: daemon/omnishell/notify.py
 #, python-brace-format
 msgid "{n} overdue"
@@ -78,23 +115,17 @@ msgid "Ask Gemini: “{query}”"
 msgstr ""
 
 #: daemon/omnishell/service.py
-#: extension/omnishell@maximeallanic.github.io/logic.js
-msgid "Connect your Google account"
-msgstr ""
-
-#: daemon/omnishell/service.py
 msgid "Settings → Online Accounts"
-msgstr ""
-
-#. Translators: a task created or completed offline that Google refused once back online.
-#: daemon/omnishell/service.py
-#, python-brace-format
-msgid "Change not saved: {task}"
 msgstr ""
 
 #: daemon/omnishell/service.py
 #: extension/omnishell@maximeallanic.github.io/tasks-menu.js
 msgid "Google Tasks"
+msgstr ""
+
+#: daemon/omnishell/service.py
+#, python-brace-format
+msgid "Change not saved: {task}"
 msgstr ""
 
 #: daemon/omnishell/tasks.py
@@ -167,14 +198,6 @@ msgstr ""
 
 #: extension/omnishell@maximeallanic.github.io/logic.js
 msgid "Nothing heard"
-msgstr ""
-
-#: extension/omnishell@maximeallanic.github.io/logic.js
-msgid "Microphone unavailable"
-msgstr ""
-
-#: extension/omnishell@maximeallanic.github.io/logic.js
-msgid "Transcription failed"
 msgstr ""
 
 #: extension/omnishell@maximeallanic.github.io/prefs.js

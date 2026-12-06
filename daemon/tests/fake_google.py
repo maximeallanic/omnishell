@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 class FakeGoogle:
     def __init__(self):
-        self.routes = {}      # (method, path) -> callable(req) -> (status, dict) | list of answers
+        self.routes = {}      # (method, path) -> callable(req) -> (status, dict) | list of responses
         self.requests = []
         self.delay = 0.0
         fake = self
@@ -29,18 +29,21 @@ class FakeGoogle:
                     time.sleep(fake.delay)
                 route = fake.routes.get((self.command, unquote(parts.path)))
                 if route is None:
-                    status, payload = 404, {"error": {"message": "not found"}}
+                    res = (404, {"error": {"message": "not found"}})
                 elif isinstance(route, list):
-                    status, payload = route.pop(0) if len(route) > 1 else route[0]
+                    res = route.pop(0) if len(route) > 1 else route[0]
                 elif callable(route):
-                    status, payload = route(req)
+                    res = route(req)
                 else:
-                    status, payload = route
+                    res = route
+                status, payload, *extra = res  # an optional third item is a dict of response headers
                 data = json.dumps(payload).encode()
                 try:
                     self.send_response(status)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("Content-Length", str(len(data)))
+                    for k, v in (extra[0] if extra else {}).items():
+                        self.send_header(k, v)
                     self.end_headers()
                     self.wfile.write(data)
                 except (BrokenPipeError, ConnectionResetError):

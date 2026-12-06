@@ -24,7 +24,7 @@ from a newer commit and update the commit above.
 
 | What | From | Checked with | Licence |
 |---|---|---|---|
-| Whisper speech model `ggml-small.bin` (about 466 MB, optional) | `https://huggingface.co/ggerganov/whisper.cpp` | SHA-1 `55356645c2b361a969dfd0ef2c5a50d530afd8d5`, from whisper.cpp's `models/README.md` | MIT (OpenAI Whisper weights, converted by the whisper.cpp project) |
+| Whisper speech model `ggml-small.bin` (about 466 MB, optional) | `https://huggingface.co/ggerganov/whisper.cpp` | SHA-1 `55356645c2b361a969dfd0ef2c5a50d530afd8d5`, from whisper.cpp's `models/README.md` | MIT, as the model card of `ggerganov/whisper.cpp` on Hugging Face states (checked 2026-12-06). The original `openai/whisper-small` card states Apache-2.0: both are permissive, both allow this use |
 
 ## Used at run time, not shipped
 

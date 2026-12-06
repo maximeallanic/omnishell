@@ -1,4 +1,5 @@
 daemon/omnishell/calendar.py
+daemon/omnishell/errors.py
 daemon/omnishell/notify.py
 daemon/omnishell/omnibox.py
 daemon/omnishell/service.py

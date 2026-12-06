@@ -14,7 +14,7 @@ def next_summary_time(now: datetime, last_sent: date | None, hour: int) -> datet
 
 
 def summary_due(now: datetime, last_sent: date | None, hour: int) -> bool:
-    """True if today's summary was not sent and its hour has passed (robust to suspend)."""
+    """True if today's summary has not been sent and the hour has passed (robust to suspend)."""
     return last_sent != now.date() and now >= now.replace(hour=hour, minute=0, second=0, microsecond=0)
 
 
@@ -23,10 +23,9 @@ def summary_text(tasks: list[dict]) -> str | None:
     today = sum(1 for t in tasks if t["bucket"] == "today")
     late = sum(1 for t in tasks if t["bucket"] == "overdue")
     if today and late:
-        # Translators: daily summary when there are tasks for today and overdue ones: "3 tasks today, 1 overdue".
         return _("{today}, {overdue}").format(
             today=ngettext("{n} task today", "{n} tasks today", today).format(n=today),
-            # Translators: second part of "3 tasks today, 1 overdue": the word "task" is not repeated.
+            # Second part of "3 tasks today, 1 overdue": the word "task" is not repeated.
             overdue=ngettext("{n} overdue", "{n} overdue", late).format(n=late))
     if today:
         return ngettext("{n} task today", "{n} tasks today", today).format(n=today)
@@ -42,15 +41,24 @@ class Notifier:
         self.bus = bus
         self.open_uri = open_uri
         self.uris: dict[int, str] = {}
+        self.tokens: dict[int, str] = {}  # notification id -> activation token of the click, sent just before the action
+        bus.signal_subscribe("org.freedesktop.Notifications", "org.freedesktop.Notifications",
+                             "ActivationToken", "/org/freedesktop/Notifications", None,
+                             Gio.DBusSignalFlags.NONE, self._on_token)
         bus.signal_subscribe("org.freedesktop.Notifications", "org.freedesktop.Notifications",
                              "ActionInvoked", "/org/freedesktop/Notifications", None,
                              Gio.DBusSignalFlags.NONE, self._on_action)
 
+    def _on_token(self, _c, _s, _p, _i, _n, params):
+        nid, token = params.unpack()
+        self.tokens[nid] = token
+
     def _on_action(self, _c, _s, _p, _i, _n, params):
         nid, action = params.unpack()
         uri = self.uris.pop(nid, None)
+        token = self.tokens.pop(nid, None)
         if uri and action == "open":
-            self.open_uri(uri)
+            self.open_uri(uri, token)
 
     def __call__(self, title: str, body: str, uri: str | None = None):
         actions = ["open", _("Open")] if uri else []

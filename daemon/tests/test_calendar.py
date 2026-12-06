@@ -42,7 +42,8 @@ class TestCalendar(unittest.TestCase):
         ]})
         self.g.routes[("GET", "/calendars/c3/events")] = (200, {"items": []})
         self.clock = Clock()
-        self.store = CalendarStore(self.api, DateReader(["fr"], "DMY", FR_FR), clock=self.clock)
+        self.store = CalendarStore(self.api, DateReader(["fr"], "DMY", FR_FR), clock=self.clock,
+                                   boottime=lambda: (self.clock.t - NOW).total_seconds())
 
     def tearDown(self):
         self.g.close()
@@ -119,7 +120,54 @@ class TestCalendar(unittest.TestCase):
         tokens.token = boom
         self.assertEqual(self.store.search("reunion", 2), [])
         tokens.token = orig
+        self.clock.t = NOW + timedelta(seconds=CalendarStore.RETRY_BASE_S + 1)
         self.assertEqual([i["name"] for i in self.store.search("reunion", 2)], ["Réunion d'équipe"])
+
+    def test_failed_load_is_not_retried_on_every_search(self):
+        self.g.routes[("GET", "/users/me/calendarList")] = (500, {"error": {"message": "boom"}})
+        for _ in range(10):
+            self.assertEqual(self.store.search("reunion", 2), [])
+        self.assertEqual(len(self.g.made("GET", "/users/me/calendarList")), 1)
+
+    def test_failed_load_is_retried_after_the_delay_and_backs_off(self):
+        self.g.routes[("GET", "/users/me/calendarList")] = (500, {"error": {"message": "boom"}})
+        self.store.search("reunion", 2)
+        base = CalendarStore.RETRY_BASE_S
+        self.clock.t = NOW + timedelta(seconds=base - 1)
+        self.store.search("reunion", 2)
+        self.assertEqual(len(self.g.made("GET", "/users/me/calendarList")), 1)
+        self.clock.t = NOW + timedelta(seconds=base + 1)
+        self.store.search("reunion", 2)
+        self.assertEqual(len(self.g.made("GET", "/users/me/calendarList")), 2)
+        self.clock.t = NOW + timedelta(seconds=base + 1 + base + 1)  # the second delay is longer
+        self.store.search("reunion", 2)
+        self.assertEqual(len(self.g.made("GET", "/users/me/calendarList")), 2)
+
+    def test_reset_backoff_loads_again_at_once(self):
+        self.g.routes[("GET", "/users/me/calendarList")] = (500, {})
+        self.store.search("reunion", 2)
+        self.store.search("reunion", 2)
+        self.assertEqual(len(self.g.made("GET", "/users/me/calendarList")), 1)
+        self.g.routes[("GET", "/users/me/calendarList")] = (200, {"items": [{"id": "c1"}]})
+        self.store.reset_backoff()  # network back, a few seconds later
+        self.store.prefetch(2)
+        self.assertEqual(len(self.g.made("GET", "/users/me/calendarList")), 2)
+        self.assertEqual([i["name"] for i in self.store.search("reunion", 2)], ["Réunion d'équipe"])
+
+    def test_retry_after_is_honoured(self):
+        self.g.routes[("GET", "/users/me/calendarList")] = (429, {}, {"Retry-After": "600"})
+        self.store.search("reunion", 2)
+        self.clock.t = NOW + timedelta(seconds=CalendarStore.RETRY_BASE_S + 1)
+        self.store.search("reunion", 2)
+        self.assertEqual(len(self.g.made("GET", "/users/me/calendarList")), 1)
+
+    def test_stale_events_are_not_served_after_failures(self):
+        self.assertEqual(len(self.store.search("reunion", 2)), 1)
+        self.g.routes[("GET", "/users/me/calendarList")] = (500, {})
+        self.clock.t = NOW + timedelta(seconds=CalendarStore.STALE_MAX_S - 1)
+        self.assertEqual(len(self.store.search("reunion", 2)), 1)  # recent enough: still served
+        self.clock.t = NOW + timedelta(seconds=CalendarStore.STALE_MAX_S + 1)
+        self.assertEqual(self.store.search("reunion", 2), [])
 
     def test_timeout_returns_cached_or_empty(self):
         self.g.delay = 3

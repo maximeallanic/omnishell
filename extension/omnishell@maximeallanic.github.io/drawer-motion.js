@@ -12,6 +12,11 @@ import St from 'gi://St';
 import {animate} from './m3e/animate.js';
 import {drawerGeometry, drawerPosition} from './logic.js';
 
+// Clutter's default text direction follows the session language, as GTK's does for the panel window.
+export const isRtl = () => Clutter.get_default_text_direction() === Clutter.TextDirection.RTL;
+// The direction the drawer's actor resolves to: the session's default unless the actor was given one of its own.
+const actorIsRtl = actor => actor.get_text_direction() === Clutter.TextDirection.RTL;
+
 const EFFECT_NAME = 'omnishell-drawer';
 const PROP = `@effects.${EFFECT_NAME}.position`;
 
@@ -20,6 +25,7 @@ class DrawerEffect extends Clutter.Effect {
     _init(actor) {
         super._init();
         this._actor = actor;
+        this.rtl = actorIsRtl(actor); // the drawer sits on the left edge
         this.requestedWidth = 0; // frame width asked with move_resize_frame, before the client applies it
     }
 
@@ -28,11 +34,11 @@ class DrawerEffect extends Clutter.Effect {
     }
 
     get position() {
-        return drawerPosition(this._actor.translation_x, this._actor.scale_x, this.width);
+        return drawerPosition(this._actor.translation_x, this._actor.scale_x, this.width, this.rtl);
     }
 
     set position(v) {
-        const {translation, scale} = drawerGeometry(v, this.width);
+        const {translation, scale} = drawerGeometry(v, this.width, this.rtl);
         this._actor.translation_x = translation;
         this._actor.scale_x = scale;
     }
@@ -41,8 +47,8 @@ class DrawerEffect extends Clutter.Effect {
 function effectOf(actor) {
     let e = actor.get_effect(EFFECT_NAME);
     if (!e) {
-        actor.set_pivot_point(1, 0.5); // right edge: the stretch starts from the screen edge
         e = new DrawerEffect(actor);
+        actor.set_pivot_point(e.rtl ? 0 : 1, 0.5); // screen edge (right, left in RTL): the stretch starts there
         actor.add_effect_with_name(EFFECT_NAME, e);
     }
     return e;

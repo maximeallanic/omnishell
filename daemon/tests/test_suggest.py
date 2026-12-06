@@ -36,8 +36,8 @@ class TestSuggestionSwitch(unittest.TestCase):
     def switch(self):
         return SuggestionSwitch(find_schema([Path(self.tmp.name, "absent"), self.schemas]), self.backend)
 
-    def test_on_by_default(self):
-        self.assertTrue(self.switch()())
+    def test_off_by_default(self):
+        self.assertFalse(self.switch()())
 
     def test_follows_the_key(self):
         sw = self.switch()

@@ -4,6 +4,13 @@
 let translate = msgid => msgid;
 let translatePlural = (msgid, msgidPlural, n) => n === 1 ? msgid : msgidPlural;
 
+// Text typed by the person or read from Google (a search query, a task title, a list name) put inside a translated
+// sentence: wrapped in a first-strong isolate (U+2068 ... U+2069) so that its own direction decides how it is drawn and
+// neither bends the punctuation of a sentence in the other direction. Invisible when both agree.
+export function bidiIsolate(text) {
+    return text ? `\u2068${text}\u2069` : '';
+}
+
 export function setGettext(gettext, ngettext) {
     translate = gettext;
     translatePlural = ngettext;

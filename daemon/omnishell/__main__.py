@@ -31,15 +31,25 @@ STATE = Path(GLib.get_user_state_dir()) / "omnishell"
 DATA = Path(GLib.get_user_data_dir()) / "omnishell"
 
 
-def open_uri(uri: str) -> None:
+def open_uri(uri: str, activation_token: str | None = None) -> None:
+    """Opens uri with its default handler. The token (XDG_ACTIVATION_TOKEN) ties the launch to the user action that
+    caused it: without one the compositor refuses to raise the handler and only shows "<app> is ready"."""
+    context = Gio.AppLaunchContext()
+    if activation_token:
+        context.setenv("XDG_ACTIVATION_TOKEN", activation_token)
     try:
-        Gio.AppInfo.launch_default_for_uri(uri, None)
+        Gio.AppInfo.launch_default_for_uri(uri, context)
     except GLib.Error as e:
-        logging.warning("cannot open %s: %s", uri, e.message)
+        log.warning("cannot open %s: %s", uri, e.message)
 
 
-def spawn(argv: list) -> None:
-    Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE)
+def spawn(argv: list, activation_token: str | None = None) -> None:
+    """Starts a program for a user action; the token (XDG_ACTIVATION_TOKEN) lets the compositor raise its window."""
+    launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.NONE)
+    if activation_token:
+        launcher.setenv("XDG_ACTIVATION_TOKEN", activation_token, True)
+        launcher.setenv("DESKTOP_STARTUP_ID", activation_token, True)
+    launcher.spawnv(argv)
 
 
 def watch_network(callback) -> None:

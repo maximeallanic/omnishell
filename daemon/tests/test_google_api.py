@@ -51,6 +51,37 @@ class TestGoogleApi(unittest.TestCase):
         with self.assertRaises(NoAccountError):
             self.api.get(self.g.url + "/x")
 
+    def test_transient_goa_failure_is_not_a_missing_account(self):
+        from gi.repository import Gio, GLib
+        for err in (GLib.Error.new_literal(Gio.io_error_quark(), "Timeout was reached", Gio.IOErrorEnum.TIMED_OUT),
+                    GLib.Error.new_literal(Gio.DBusError.quark(), "no reply", Gio.DBusError.NO_REPLY),
+                    GLib.Error.new_literal(Gio.DBusError.quark(), "not running", Gio.DBusError.SERVICE_UNKNOWN)):
+            with self.subTest(err=err.message):
+                def boom(err=err):
+                    raise err
+                self.tokens.token = boom
+                with self.assertRaises(OfflineError):
+                    self.api.get(self.g.url + "/x")
+        self.assertEqual(self.g.requests, [])
+
+    def test_goa_refusal_error_name_is_a_missing_account(self):
+        from gi.repository import Gio, GLib
+        err = GLib.Error.new_literal(Gio.DBusError.quark(), "GDBus.Error:org.gnome.OnlineAccounts.Error.NotAuthorized: renew", Gio.DBusError.FAILED)
+        def refused():
+            raise err
+        self.tokens.token = refused
+        with self.assertRaises(NoAccountError):
+            self.api.get(self.g.url + "/x")
+
+    def test_transient_error_during_401_refresh_is_not_a_missing_account(self):
+        from gi.repository import Gio, GLib
+        def slow():
+            raise GLib.Error.new_literal(Gio.io_error_quark(), "Timeout was reached", Gio.IOErrorEnum.TIMED_OUT)
+        self.tokens.refresh = slow
+        self.g.routes[("GET", "/x")] = (401, {})
+        with self.assertRaises(OfflineError):
+            self.api.get(self.g.url + "/x")
+
     def test_goa_refusing_credentials_maps_to_no_account(self):
         from gi.repository import GLib
         def refused():

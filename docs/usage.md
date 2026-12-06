@@ -8,7 +8,7 @@ applications:
 
 | Group | What it shows | Enter does |
 |---|---|---|
-| **Web search** | The address you typed (`github.com/gnome`), "Search on Google", "Ask Gemini", four Google suggestions, or the keyword search (`yt`, `w`, `maps`…) | Opens the browser, or the Gemini drawer with your question |
+| **Web search** | The address you typed (`github.com/gnome`), "Search on Google", "Ask Gemini", four Google suggestions (when you turn them on in the preferences; off by default), or the keyword search (`yt`, `w`, `maps`…) | Opens the browser, or the Gemini drawer with your question |
 | **Chrome** | Matching bookmarks and history of your Chromium-family browser | Opens the page |
 | **Calendar & Tasks** | Events of the next 30 days and open tasks that match; a day (`tomorrow`, `friday`, `12/10`) lists that day's events | Opens the event or the task in Google |
 

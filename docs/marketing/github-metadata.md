@@ -2,10 +2,10 @@
 
 What to type in the repository's settings when it is created. Nothing here is applied automatically.
 
-## Description (338 characters, limit 350)
+## Description (322 characters, limit 350)
 
 ```text
-Unofficial Google integration for GNOME Shell 50/51: Google search and suggestions in the GNOME search, a Gemini drawer (Super+G), Google Tasks in the clock menu with offline changes and a morning summary, calendar events in search, and voice questions to Gemini transcribed locally by whisper.cpp. No API key: uses GNOME Online Accounts.
+Unofficial Google integration for GNOME Shell 50/51: Google web search in the GNOME search (suggestions optional, off by default), a Gemini drawer (Super+G), Google Tasks in the clock menu, calendar events in search, and voice questions to Gemini transcribed locally by whisper.cpp. No API key: uses GNOME Online Accounts.
 ```
 
 "Unofficial" comes first on purpose: the description is what search results and link previews show, and the name

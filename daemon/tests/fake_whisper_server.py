@@ -20,6 +20,8 @@ def form_fields(content_type: str, body: bytes) -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
+    inference_path = "/inference"
+
     def log_message(self, *args):
         pass
 
@@ -34,6 +36,9 @@ class Handler(BaseHTTPRequestHandler):
         self._reply(b"{}")
 
     def do_POST(self):
+        if self.path != Handler.inference_path:  # like whisper-server: only its --inference-path answers
+            self.send_error(404)
+            return
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         with open(os.environ["FAKE_WHISPER_LOG"], "a", encoding="utf-8") as log:
             log.write(json.dumps(form_fields(self.headers["Content-Type"], body)) + "\n")
@@ -45,5 +50,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--host")
     parser.add_argument("--port", type=int)
+    parser.add_argument("--inference-path", default="/inference")
     args, _ = parser.parse_known_args()
+    Handler.inference_path = args.inference_path
     HTTPServer((args.host, args.port), Handler).serve_forever()

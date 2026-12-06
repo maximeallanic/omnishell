@@ -1,4 +1,4 @@
-"""Google OAuth token provided by GNOME Online Accounts (D-Bus).
+"""Jeton OAuth Google fourni par GNOME Online Accounts (D-Bus).
 
 The Google account is tracked from the GOA ObjectManager signals (Gio.DBusObjectManagerClient,
 created asynchronously): has_account() only reads that cached state, so the daemon main loop and
@@ -8,6 +8,7 @@ only run on worker threads.
 import logging
 import threading
 import time
+from concurrent.futures import Future
 
 from gi.repository import Gio, GLib
 
@@ -33,6 +34,7 @@ class GoaTokens:
         self._lock = threading.Lock()
         self._token = None
         self._expires = 0.0
+        self._inflight: Future | None = None  # the one GetAccessToken call being made
         self._path = None              # Google account usable for OAuth2, None if absent
         self._attention = False        # GOA's AttentionNeeded: credentials must be renewed
         self._watchers = []
@@ -90,10 +92,33 @@ class GoaTokens:
             return self._path
 
     def token(self) -> str:
-        """Blocking: worker threads only. Raises NoAccountError or GLib.Error from GOA."""
+        """Blocking: worker threads only. Raises NoAccountError or GLib.Error from GOA.
+
+        One GetAccessToken at a time: threads arriving meanwhile wait for its outcome, token or
+        error, instead of each making (and each timing out on) the same call.
+        """
         with self._lock:
             if self._token and time.monotonic() < self._expires:
                 return self._token
+            flight = self._inflight
+            owner = flight is None
+            if owner:
+                flight = self._inflight = Future()
+        if not owner:
+            return flight.result()
+        try:
+            token = self._fetch_token()
+        except BaseException as e:
+            flight.set_exception(e)
+            raise
+        else:
+            flight.set_result(token)
+            return token
+        finally:
+            with self._lock:
+                self._inflight = None
+
+    def _fetch_token(self) -> str:
         path = self._usable_path()
         token, expires_in = self._call(path, OAUTH2, "GetAccessToken", "(si)")
         with self._lock:

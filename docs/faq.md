@@ -8,7 +8,7 @@ No. Calendar and Tasks use the Google account you add in Settings > Online Accou
 with your own account and whatever plan you have.
 
 **Does it work without a Google account?**
-Yes, partly: search suggestions, keywords, browser bookmarks and history, the Gemini drawer (as a
+Yes, partly: keywords, browser bookmarks and history, the Gemini drawer (as a
 signed-out visitor, with what Google allows then) and dictation work. Calendar and Tasks need the account.
 
 **Is my voice sent to Google?**

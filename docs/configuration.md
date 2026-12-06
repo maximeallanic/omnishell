@@ -10,7 +10,7 @@ Schema `org.gnome.shell.extensions.omnishell`. Changes apply at once. The prefer
 
 | Key | Default | What |
 |---|---|---|
-| `search-suggestions` | `true` | Send what you type in the GNOME search to Google for suggestions. `false`: no suggestion request is made ([privacy](privacy.md)). |
+| `search-suggestions` | `false` | `true`: send what you type in the GNOME search to Google for suggestions. `false` (default): no suggestion request is made ([privacy](privacy.md)). |
 | `toggle-panel` | `['<Super>g']` | Open or close the Gemini drawer |
 | `voice` | `['<Super><Shift>g']` | Ask Gemini by voice |
 | `panel-width` | `600` | Drawer width, in logical pixels (clamped to the monitor) |
@@ -21,7 +21,7 @@ S="gsettings --schemadir $HOME/.local/share/gnome-shell/extensions/omnishell@max
 $S set org.gnome.shell.extensions.omnishell toggle-panel "['<Super>space']"
 $S set org.gnome.shell.extensions.omnishell panel-width 720
 $S reset org.gnome.shell.extensions.omnishell voice
-$S set org.gnome.shell.extensions.omnishell search-suggestions false
+$S set org.gnome.shell.extensions.omnishell search-suggestions true
 ```
 
 ## The daemon: `~/.config/omnishell/config.json`

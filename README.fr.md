@@ -8,8 +8,8 @@ Recherche, assistant et tâches pour GNOME.
 
 [English](README.md) | Français
 
-**Le côté Google d'un Chromebook, intégré à GNOME Shell.** La recherche et les suggestions Google dans la recherche
-de GNOME, Gemini à un raccourci, vos Tâches Google dans le menu de l'horloge, et des questions à la voix transcrites
+**Le côté Google d'un Chromebook, intégré à GNOME Shell.** La recherche Google dans la recherche
+de GNOME (suggestions facultatives), Gemini à un raccourci, vos Tâches Google dans le menu de l'horloge, et des questions à la voix transcrites
 sur votre propre ordinateur.
 
 <p align="center">
@@ -73,8 +73,8 @@ la recherche qui s'ouvre avec Super, le menu de l'horloge, la barre du haut.
   </tr>
 </table>
 
-<sub>Captures réelles de ce code dans un GNOME Shell 51 imbriqué, avec des données inventées (suggestions factices,
-d'où leur tournure étrange ; titres des tâches en anglais) ; le volet est montré déconnecté. Leur fabrication :
+<sub>Captures réelles de ce code dans un GNOME Shell 51 imbriqué, avec des données inventées (suggestions factices, activées
+pour la capture, d'où leur tournure étrange ; titres des tâches en anglais) ; le volet est montré déconnecté. Leur fabrication :
 [screenshots/README.md](screenshots/README.md).</sub>
 
 ## Confidentialité
@@ -83,15 +83,15 @@ Omnishell relie votre bureau à Google : une partie de ce que vous faites part d
 
 | Part chez Google | Reste sur votre ordinateur |
 |---|---|
-| **Ce que vous tapez dans la recherche de GNOME**, dès trois caractères, vers `suggestqueries.google.com` pour les suggestions. Activé par défaut ; désactivez **Suggestions Google** dans les préférences de l'extension et rien n'est envoyé pendant la frappe. | **Votre voix.** Enregistrée seulement pendant que la pastille « J’écoute… » ou le micro de Gemini est actif, transcrite par `whisper-server` sur `127.0.0.1`, puis effacée. |
-| **Les requêtes Agenda et Tâches**, avec le jeton des Comptes en ligne, vers les API Agenda et Tasks de Google. | **Votre historique et vos favoris**, lus depuis une copie locale et comparés localement. |
+| **Ce que vous tapez dans la recherche de GNOME**, dès trois caractères, vers `suggestqueries.google.com` pour les suggestions. Seulement si vous activez **Suggestions Google** dans les préférences de l'extension (désactivé par défaut) : sinon rien n'est envoyé pendant la frappe. | **Votre voix.** Enregistrée seulement pendant que la pastille « J’écoute… » ou le micro de Gemini est actif, transcrite par `whisper-server` sur `127.0.0.1`, puis effacée. |
+| **Les requêtes Agenda et Tâches**, avec le jeton des Comptes en ligne, vers les API Agenda et Tasks de Google. | **Votre historique et vos favoris**, lus sur place, en lecture seule, et comparés localement. |
 | **Tout ce que vous faites dans le volet Gemini**, selon les conditions de Google. | **Vos identifiants** : le jeton des Comptes en ligne reste dans la mémoire du démon ; la connexion Gemini est un cookie du profil propre au volet. |
 | | **Le cache de vos tâches**, pour que le menu de l'horloge marche hors ligne. |
 
 Aucune télémétrie, aucune mesure d'audience, aucun serveur tenu par ce projet. Le seul autre téléchargement est le
-modèle vocal, une fois, depuis Hugging Face, avec vérification de somme de contrôle. Si vous ne voulez pas que votre
-frappe de recherche parte chez Google, coupez les suggestions dans les préférences (application Extensions) : la
-recherche n'envoie alors rien tant que vous ne choisissez pas « Rechercher sur Google » ou un autre résultat web. Détails :
+modèle vocal, une fois, depuis Hugging Face, avec vérification de somme de contrôle. Votre frappe de recherche ne
+part chez Google que si vous activez les suggestions dans les préférences (application Extensions) : par défaut la
+recherche n'envoie rien tant que vous ne choisissez pas « Rechercher sur Google » ou un autre résultat web. Détails :
 [docs/privacy.md](docs/privacy.md) (en anglais).
 
 ## Prérequis et limites
@@ -120,7 +120,7 @@ recherche n'envoie alors rien tant que vous ne choisissez pas « Rechercher sur 
 - **Favoris et historique viennent des navigateurs de la famille Chromium seulement** (Chrome, Chromium). Firefox
   n'est pas pris en charge.
 - **L'installateur ne parle qu'anglais.** L'interface du bureau est en anglais et en français.
-- **Première version (0.1.1).** Attendez-vous à quelques aspérités.
+- **Version précoce (0.2.0).** Attendez-vous à quelques aspérités.
 
 ## Installation
 
@@ -175,7 +175,7 @@ Non. C'est un projet indépendant, ni affilié à Google ni approuvé par Google
 Aucune clé. Le volet est l'application web Gemini, avec votre propre compte et l'offre que vous avez déjà.
 
 **Est-ce que ça marche sans compte Google ?**
-En partie : suggestions, mots-clés, favoris et historique, volet (déconnecté, avec ce que Google permet alors) et
+En partie : mots-clés (et suggestions, si vous les activez), favoris et historique, volet (déconnecté, avec ce que Google permet alors) et
 voix fonctionnent. L'Agenda et les Tâches demandent le compte.
 
 **Qu'est-ce que ça ajoute à ce que GNOME fait déjà ?**

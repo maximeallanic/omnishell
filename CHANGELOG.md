@@ -5,6 +5,40 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+### Changed
+
+- **Google suggestions are off by default.** What you type in the GNOME search is no longer sent to
+  `suggestqueries.google.com` until you turn **Google suggestions** on in the extension's preferences. The daemon
+  still reads the switch itself before every search.
+
+### Added
+
+- Results that are not web or mail addresses (`ssh:`, `steam:`, `file:`, `javascript:`...) are refused by the daemon and
+  by the extension, so a bookmark, a history entry or a page cannot start another program. The same rule applies to
+  what the Gemini page asks the desktop to open, and the page cannot navigate the drawer to a local file.
+- The drawer's microphone is muted while the drawer is hidden and given back when it is shown; the web inspector is
+  off; the drawer's profile folder (Gemini sign-in cookies) is readable by its owner only.
+- Calls to `whisper-server` never go through a proxy, and the server answers on a secret path chosen at each start, so
+  another local process cannot send it audio. A cut multi-byte character in its answer no longer stops the server.
+- Errors reach the Shell as translated sentences chosen by the kind of failure, never the raw text of an exception.
+- Calendar, Tasks and the daily summary wait and retry on a failure (with Google's `Retry-After`), the Online Accounts
+  token is requested once for all callers, and the summary is re-armed after a suspend.
+- Chrome and Chromium history is read in place, read-only and incrementally, instead of being copied to the cache
+  folder; the first of `~/.config/google-chrome`, `~/.config/chromium` that exists is used.
+- Right-to-left languages: the drawer opens from the left edge and slides to the left.
+- The text of a query or a task put inside a translated sentence is isolated for bidirectional text; search ignores
+  compatibility forms (full-width letters, ligatures) and compares canonically equivalent texts as equal.
+- A browser launched from a result is raised (xdg-activation token of the click or key press) instead of announced.
+- Tasks and cache files are written readable by their owner only.
+- The tests that start a private D-Bus bus use a private HOME and XDG folders, so a dconf service started on it cannot
+  touch the real settings of the person running them.
+
+### Fixed
+
+- The repository description and the README no longer present suggestions as a default feature.
+
 ## [0.1.1] - 2026-10-20
 
 First published release: 0.1.0 was tagged but never released. Its tag, pushed together with the first push of the

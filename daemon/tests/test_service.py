@@ -1,138 +1,17 @@
-import tempfile
-import threading
-import time
-import unittest
-from datetime import date
-from functools import partial
-from unittest import mock
-from pathlib import Path
-
-from gi.repository import Gio, GLib
-
-from babel import Locale
-
-from omnishell.calendar import CalendarStore
-from omnishell.dates import DateReader
-from omnishell.google_api import GoogleApi
-from omnishell import suggest as suggest_module
-from omnishell.service import BUS_NAME, IFACE, LISTEN_TIMEOUT_MS, PATH, Deps, HubService
-from omnishell.tasks import TaskStore
-from omnishell.voice import FIRST_SAMPLE_S, MAX_CAPTURE_MS, CaptureError
-from omnishell.whisper import INFERENCE_TIMEOUT_S, KILL_GRACE_S, PROBE_TIMEOUT_S, START_TIMEOUT_S
-from tests.fake_google import FakeGoogle, FakeTokens
-
-FR_FR = Locale.parse("fr_FR")
-TODAY = date(2026, 10, 3)
+from tests.service_case import *  # noqa: F401,F403
+from tests.service_case import ServiceCase
 
 
-class StubChrome:
-    def search(self, q, limit=5):
-        return [{"group": "chrome", "id": "chrome:https://github.com/", "name": "GitHub",
-                 "description": "https://github.com/", "icon": "starred-symbolic", "kind": "url",
-                 "url": "https://github.com/"}] if "git" in q else []
-
-
-class StubListener:
-    def __init__(self, on_state, result="bonjour", error=None):
-        self.on_state, self.result, self.error = on_state, result, error
-
-    def listen(self):
-        self.on_state("listening", 0.5)
-        time.sleep(0.3)
-        if self.error:
-            self.on_state("error:audio-capture", 0)
-            raise self.error
-        self.on_state("idle", 0)
-        return self.result
-
-    def stop(self):
-        pass
-
-    def cancel(self):
-        pass
-
-
-class TestService(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.testbus = Gio.TestDBus.new(Gio.TestDBusFlags.NONE)
-        cls.testbus.up()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.testbus.down()
-
-    def setUp(self):
-        self.g = FakeGoogle()
-        self.g.routes[("GET", "/users/@me/lists")] = (200, {"items": [{"id": "L1", "title": "Perso"}]})
-        self.g.routes[("GET", "/lists/L1/tasks")] = (200, {"items": [
-            {"id": "b", "title": "Réunion", "due": "2026-10-03T00:00:00.000Z"}]})
-        self.g.routes[("GET", "/users/me/calendarList")] = (200, {"items": []})
-        self.tmp = tempfile.TemporaryDirectory()
-        self.tokens = FakeTokens()
-        api = GoogleApi(self.tokens, tasks_base=self.g.url, cal_base=self.g.url, timeout=2)
-        self.opened, self.spawned, self.notes = [], [], []
-        self.suggest_delay = 0.0
-        self.suggestions_on = True
-        self.suggested = []
-        self.listener_kw = {}
-        self.network_callbacks = []
-
-        def suggest(q):
-            self.suggested.append(q)
-            time.sleep(self.suggest_delay)
-            return [q + " suggestion"]
-
-        self.deps = Deps(
-            tokens=self.tokens, chrome=StubChrome(),
-            task_store=TaskStore(api, Path(self.tmp.name, "tasks.json"), DateReader(["fr"], "DMY", FR_FR), today=lambda: TODAY),
-            calendar=CalendarStore(api, DateReader(["fr"], "DMY", FR_FR)), keywords={"yt": ("YouTube", "https://y/{q}")},
-            suggest=suggest, suggestions_enabled=lambda: self.suggestions_on,
-            listener_factory=lambda on_state: StubListener(on_state, **self.listener_kw),
-            open_uri=self.opened.append, spawn=self.spawned.append,
-            notify=lambda title, body, uri=None: self.notes.append((title, body, uri)),
-            state_dir=Path(self.tmp.name, "state"), summary_hour=9, whisper_loaded=lambda: False,
-            today=lambda: TODAY, watch_network=self.network_callbacks.append)
-        self.ctx = GLib.MainContext.new()
-        self.loop = GLib.MainLoop.new(self.ctx, False)
-        ready = threading.Event()
-
-        def run():
-            self.ctx.push_thread_default()
-            bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-            self.svc = HubService(bus, self.deps, self.ctx, on_ready=ready.set, start_timers=False)
-            self.loop.run()
-            self.svc.close()
-            self.ctx.pop_thread_default()
-
-        self.thread = threading.Thread(target=run, daemon=True)
-        self.thread.start()
-        self.assertTrue(ready.wait(5))
-        self.bus = Gio.DBusConnection.new_for_address_sync(
-            self.testbus.get_bus_address(),
-            Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
-
-    def tearDown(self):
-        self.loop.quit()
-        self.thread.join(5)
-        self.bus.close_sync(None)
-        self.g.close()
-        self.tmp.cleanup()
-
-    def call(self, method, args=None, sig=None, timeout=10000):
-        return self.bus.call_sync(BUS_NAME, PATH, IFACE, method, args, GLib.VariantType(sig) if sig else None,
-                                  Gio.DBusCallFlags.NONE, timeout, None).unpack()
-
-    def search(self, *terms):
-        return self.call("Search", GLib.Variant("(as)", (list(terms),)), "(aa{sv})")[0]
-
+class TestService(ServiceCase):
     def test_search_groups(self):
         r = self.search("github")
         groups = [i["group"] for i in r]
         self.assertEqual(groups, sorted(groups, key=["google", "chrome", "agenda"].index))
         self.assertIn("chrome", groups)
         self.assertEqual(len({i["id"] for i in r}), len(r))
-        self.assertEqual(self.search("gi"), [])
+        self.assertEqual(self.search(""), [])
+        # No length threshold: a two-character CJK word is a whole query.
+        self.assertIn("google:search", [i["id"] for i in self.search("東京")])
 
     def test_suggestions_off_sends_no_request(self):
         # The real suggestion function, with urlopen wrapped to record the requests to the suggestion service: the
@@ -205,19 +84,20 @@ class TestService(unittest.TestCase):
         self.assertTrue(all(t <= 1.7 for t in times), [round(t, 2) for t in times])
 
     def test_activate_setup_without_prior_search(self):
-        self.call("Activate", GLib.Variant("(sas)", ("setup", [])))
+        self.call("Activate", GLib.Variant("(sasa{sv})", ("setup", [], {})))
         self.assertEqual(self.spawned, [["gnome-control-center", "online-accounts"]])
 
     def test_activate_url_and_new_task(self):
         self.search("github")
-        self.call("Activate", GLib.Variant("(sas)", ("chrome:https://github.com/", ["github"])))
+        self.call("Activate", GLib.Variant("(sasa{sv})", ("chrome:https://github.com/", ["github"], {"activation-token": GLib.Variant("s", "tok-1")})))
         self.assertEqual(self.opened, ["https://github.com/"])
+        self.assertEqual(self.opened_tokens, ["tok-1"])
         self.g.routes[("POST", "/lists/@default/tasks")] = (200, {"id": "n", "title": "pain"})
         got = []
         sub = self.bus.signal_subscribe(BUS_NAME, IFACE, "TasksChanged", PATH, None, 0,
                                         lambda *a: got.append(a))
         self.search("t", "pain", "demain")
-        self.call("Activate", GLib.Variant("(sas)", ("task:new", ["t", "pain", "demain"])))
+        self.call("Activate", GLib.Variant("(sasa{sv})", ("task:new", ["t", "pain", "demain"], {})))
         self.assertEqual(self.g.made("POST", "/lists/@default/tasks")[0]["body"],
                          {"title": "pain", "due": "2026-10-04T00:00:00.000Z"})
         deadline = time.monotonic() + 2
@@ -232,22 +112,28 @@ class TestService(unittest.TestCase):
         r = self.search("reunion")
         setup = [i for i in r if i["group"] == "agenda"]
         self.assertEqual([(i["id"], i["name"]) for i in setup], [("setup", "Connect your Google account")])
-        self.call("Activate", GLib.Variant("(sas)", ("setup", ["reunion"])))
+        self.call("Activate", GLib.Variant("(sasa{sv})", ("setup", ["reunion"], {})))
         self.assertEqual(self.spawned, [["gnome-control-center", "online-accounts"]])
 
     def test_list_and_complete_error_maps(self):
         self.svc_refresh()
         tasks = self.call("ListTasks", None, "(aa{sv})")[0]
         self.assertEqual([(t["id"], t["bucket"]) for t in tasks], [("b", "today")])
-        self.g.routes[("PATCH", "/lists/L1/tasks/b")] = (500, {"error": {"message": "boom"}})
+        self.g.routes[("PATCH", "/lists/L1/tasks/b")] = (400, {"error": {"message": "boom"}})
         with self.assertRaises(GLib.Error) as cm:
             self.call("CompleteTask", GLib.Variant("(ss)", ("L1", "b")))
         self.assertIn("io.github.maximeallanic.Omnishell.Error.Api", cm.exception.message)
+        self.assertNotIn("boom", cm.exception.message)  # the detail is journaled, not shown
 
-    def svc_refresh(self):
-        done = threading.Event()
-        self.svc.call_soon(lambda: self.svc.refresh_tasks(done.set))
-        self.assertTrue(done.wait(5))
+    def test_unserializable_result_is_answered_with_an_error(self):
+        # A lone surrogate cannot be encoded as a D-Bus string: the reply must still come.
+        self.deps.task_store._tasks.append({"id": "x", "list": "L1", "list_title": "", "title": "bad \ud800",
+                                            "due": "", "link": ""})
+        t0 = time.monotonic()
+        with self.assertRaises(GLib.Error) as cm:
+            self.call("ListTasks", None, "(aa{sv})", timeout=4000)
+        self.assertIn("Failed", cm.exception.message)
+        self.assertLess(time.monotonic() - t0, 3)
 
     def test_add_task(self):
         self.g.routes[("POST", "/lists/@default/tasks")] = (200, {"id": "n", "title": "lait"})
@@ -266,10 +152,54 @@ class TestService(unittest.TestCase):
         self.assertEqual(out, [("bonjour",)])
 
     def test_listen_error_maps(self):
-        self.listener_kw = {"error": CaptureError("x")}
+        self.listener_kw = {"error": CaptureError("gst-resource-error-busy")}
         with self.assertRaises(GLib.Error) as cm:
             self.call("Listen", None, "(s)")
         self.assertIn("Error.AudioCapture", cm.exception.message)
+        self.assertNotIn("gst-resource", cm.exception.message)
+
+    def test_listen_factory_failure_is_answered_not_left_pending(self):
+        def boom(_on_state):
+            raise CaptureError("no microphone")
+        self.deps.listener_factory = boom
+        t0 = time.monotonic()
+        with self.assertRaises(GLib.Error) as cm:
+            self.call("Listen", None, "(s)", timeout=5000)
+        self.assertLess(time.monotonic() - t0, 3)  # an answer, not the client's 90 s timeout
+        self.assertIn("Error.AudioCapture", cm.exception.message)
+        self.assertIsNone(self.svc._listener)  # the next Listen is not refused as busy
+        self.deps.listener_factory = lambda on_state: StubListener(on_state)
+        self.assertEqual(self.call("Listen", None, "(s)"), ("bonjour",))
+
+    def test_summary_runs_on_one_timer_armed_on_its_hour(self):
+        from datetime import datetime
+        self.deps.summary_hour = 9
+        now = datetime(2026, 10, 3, 7, 30)
+        self.assertEqual(self.svc._summary_delay(now), 90 * 60)  # not a 60 s poll
+        self.svc._summary_retry_at = self.svc._monotonic() + 600
+        self.assertEqual(round(self.svc._summary_delay(datetime(2026, 10, 3, 10, 0))), 600)  # after a failure: the wait
+        self.svc._summary_retry_at = 0.0
+        self.assertEqual(self.svc._summary_delay(datetime(2026, 10, 3, 10, 0)), 1.0)  # due now
+
+    def test_summary_timer_is_single_and_rearmed(self):
+        self.svc._timers = True
+        done = threading.Event()
+
+        def arm():
+            self.svc._arm_summary()
+            first = self.svc._summary_src
+            self.svc._arm_summary()
+            self.assertIsNot(self.svc._summary_src, first)
+            self.assertTrue(first.is_destroyed())
+            self.assertEqual(len(self.svc._sources), 0)  # no 60 s poll among the repeating sources
+            self.svc._summary_running = True
+            self.svc._arm_summary()  # a run under way: its end arms again, nothing is stacked
+            self.assertFalse(self.svc._summary_src.is_destroyed())
+            self.svc._summary_running = False
+            done.set()
+        self.svc.call_soon(arm)
+        self.assertTrue(done.wait(5))
+        self.svc._timers = False
 
     def test_listen_state_signals(self):
         got = []
@@ -299,87 +229,3 @@ class TestService(unittest.TestCase):
                    + INFERENCE_TIMEOUT_S + KILL_GRACE_S)
         self.assertGreater(v, worst_s * 1000)
 
-    def test_network_back_refreshes_tasks_and_calendar(self):
-        url = self.deps.task_store.api.tasks_base
-        self.deps.task_store.api.tasks_base = "http://127.0.0.1:9"  # hors ligne
-        self.svc_refresh()
-        self.assertFalse(self.deps.task_store.online)
-        self.deps.task_store.api.tasks_base = url
-        got = []
-        sub = self.bus.signal_subscribe(BUS_NAME, IFACE, "TasksChanged", PATH, None, 0, lambda *a: got.append(a))
-        before = len(self.g.made("GET", "/users/@me/lists"))
-        self.assertEqual(len(self.network_callbacks), 1)
-        self.svc.call_soon(self.network_callbacks[0], True)
-        deadline = time.monotonic() + 3
-        while not got and time.monotonic() < deadline:
-            GLib.MainContext.default().iteration(False)
-            time.sleep(0.01)
-        self.bus.signal_unsubscribe(sub)
-        self.assertGreater(len(self.g.made("GET", "/users/@me/lists")), before)
-        self.assertTrue(self.g.made("GET", "/users/me/calendarList"))
-        self.assertTrue(self.deps.task_store.online)
-        self.assertTrue(got, "TasksChanged expected: the offline status changed even though the tasks did not")
-
-    def test_account_change_updates_status_and_reloads(self):
-        self.assertEqual(len(self.tokens.watchers), 1)
-        props = []
-        sub = self.bus.signal_subscribe(BUS_NAME, "org.freedesktop.DBus.Properties", "PropertiesChanged", PATH,
-                                        None, 0, lambda c, s, p, i, n, params: props.append(params.unpack()))
-
-        def fire_and_wait(pred):
-            self.svc.call_soon(self.tokens.watchers[0])
-            deadline = time.monotonic() + 3
-            while not pred() and time.monotonic() < deadline:
-                GLib.MainContext.default().iteration(False)
-                time.sleep(0.01)
-
-        self.tokens.account = False
-        fire_and_wait(lambda: props)
-        self.assertFalse(props[-1][1]["Status"]["account"])
-        before = len(self.g.made("GET", "/users/@me/lists"))
-        self.tokens.account = True
-        fire_and_wait(lambda: len(props) > 1 and len(self.g.made("GET", "/users/@me/lists")) > before)
-        self.bus.signal_unsubscribe(sub)
-        self.assertTrue(props[-1][1]["Status"]["account"])
-        self.assertGreater(len(self.g.made("GET", "/users/@me/lists")), before)
-
-    def test_network_loss_does_nothing(self):
-        before = len(self.g.requests)
-        self.svc.call_soon(self.network_callbacks[0], False)
-        time.sleep(0.5)
-        self.assertEqual(len(self.g.requests), before)
-
-    def test_daily_summary(self):
-        self.svc_refresh()
-        done = threading.Event()
-        self.svc.call_soon(lambda: self.svc.run_summary(done.set))
-        self.assertTrue(done.wait(5))
-        self.assertEqual(self.notes, [("Google Tasks", "1 task today", "https://tasks.google.com/")])
-        self.assertTrue(Path(self.tmp.name, "state", "summary.json").exists())
-
-    def test_daily_summary_waits_while_offline(self):
-        self.svc_refresh()  # cache filled, then the network goes away
-        url = self.deps.task_store.api.tasks_base
-        self.deps.task_store.api.tasks_base = "http://127.0.0.1:9"
-        done = threading.Event()
-        with self.assertLogs("omnishell.service", "INFO") as logs:
-            self.svc.call_soon(lambda: self.svc.run_summary(done.set))
-            self.assertTrue(done.wait(5))
-        self.assertIn("deferred", logs.output[0])
-        self.assertEqual(self.notes, [], "no summary from a stale cache")
-        self.assertFalse(Path(self.tmp.name, "state", "summary.json").exists(), "the day must not be used up")
-        self.deps.task_store.api.tasks_base = url
-        done = threading.Event()
-        self.svc.call_soon(lambda: self.svc.run_summary(done.set))
-        self.assertTrue(done.wait(5))
-        self.assertEqual(self.notes, [("Google Tasks", "1 task today", "https://tasks.google.com/")])
-        self.assertTrue(Path(self.tmp.name, "state", "summary.json").exists())
-
-    def test_daily_summary_failure_is_logged_and_releases(self):
-        Path(self.tmp.name, "state").write_text("not a directory")  # state_dir.mkdir() raises
-        done = threading.Event()
-        with self.assertLogs("omnishell.service", "ERROR") as logs:
-            self.svc.call_soon(lambda: self.svc.run_summary(done.set))
-            self.assertTrue(done.wait(5), "done must run even when the job fails")
-        self.assertIn("failed", logs.output[0])
-        self.assertEqual(self.notes, [], "no notification when the sent state cannot be recorded")
