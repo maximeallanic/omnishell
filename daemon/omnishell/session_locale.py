@@ -50,6 +50,11 @@ def google_hl(loc: Locale) -> str:
     return loc.language + (f"-{loc.territory}" if loc.territory else "")
 
 
+# Languages whose Wikipedia subdomain is not their ISO 639 code: Filipino is read on tl.wikipedia.org
+# (fil.wikipedia.org does not exist).
+_WIKIPEDIA_SUBDOMAINS = {"fil": "tl"}
+
+
 def wikipedia_language(loc: Locale) -> str:
     """Wikipedia edition (subdomain) of the session language."""
-    return loc.language
+    return _WIKIPEDIA_SUBDOMAINS.get(loc.language, loc.language)

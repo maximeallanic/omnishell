@@ -5,6 +5,20 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-07
+
+### Fixed
+
+- **Numeric dates in 37 more locales.** The day, month and year order of the session was lost for formats such as
+  `%e.%m.%Y` (Bulgarian), `%-d/%-m/%y` (Catalan, Czech), `%d/%m/%Ey` (Thai) or `%d %b, %Y` (Arabic), so `3/4` was read
+  in dateparser's own order instead of the session's.
+- **Japanese and Chinese month and day.** `12月24日` was read as the year 2112 in Japanese and not at all in Chinese:
+  the day is now read from the language's own CLDR pattern.
+- **Traditional Chinese and Serbian in Latin script.** A `zh_TW`, `zh_HK` or `sr@latin` session read only the
+  simplified (`後天` and `週五` were not dates) or the Cyrillic form.
+- **A German `am Freitag` no longer leaves `am` in the task title.**
+- The Wikipedia keyword (`w`) of a Filipino session opened `fil.wikipedia.org`, which does not exist; it opens `tl`.
+
 ## [0.2.0] - 2026-12-06
 
 ### Changed

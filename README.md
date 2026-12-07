@@ -107,13 +107,17 @@ result. Full details: [docs/privacy.md](docs/privacy.md).
 - **The Gemini drawer drives a web page.** It is the real gemini.google.com, and "Ask Gemini" types your question
   into it. When Google changes that page, sending the question can break until the selectors in
   [selectors.js](panel/omnishell_panel/selectors.js) are updated.
+- **Task dates are read by dateparser, which has gaps.** A word that comes before the date in a sentence (the
+  Spanish `el` of `el viernes`, the Arabic `يوم`) stays at the end of the task title; a Japanese particle glued to
+  the date (`12月24日に`) stops the date from being read. Both need a word list per language that neither dateparser
+  nor CLDR provides.
 - **Fedora has no `whisper-server` package.** Voice needs whisper.cpp built once
   ([how](docs/installation.md#dictation-without-a-whisper-server-package)). Everything else works.
 - **Not on extensions.gnome.org yet.** The extension needs a background service and the drawer program, which only
   `install.sh` sets up.
 - **Bookmarks and history come from Chromium-family browsers only** (Chrome, Chromium). Firefox is not supported.
 - **The installer speaks English only.** The desktop interface is in English and French.
-- **Early release (0.2.0).** Expect rough edges.
+- **Early release (0.2.1).** Expect rough edges.
 
 ## Install
 

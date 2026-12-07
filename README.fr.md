@@ -113,6 +113,10 @@ recherche n'envoie rien tant que vous ne choisissez pas « Rechercher sur Google
 - **Le volet Gemini pilote une page web.** C'est le vrai gemini.google.com, et « Demander à Gemini » y tape votre
   question. Quand Google modifie cette page, l'envoi de la question peut casser jusqu'à la mise à jour des sélecteurs
   de [selectors.js](panel/omnishell_panel/selectors.js).
+- **Les dates des tâches sont lues par dateparser, qui a des lacunes.** Un mot placé avant la date dans la phrase
+  (le `el` espagnol de `el viernes`, le `يوم` arabe) reste à la fin du titre de la tâche ; une particule japonaise
+  collée à la date (`12月24日に`) empêche de lire la date. Il faudrait une liste de mots par langue, que ni dateparser
+  ni CLDR ne fournissent.
 - **Fedora n'a pas de paquet `whisper-server`.** La voix demande de compiler whisper.cpp une fois
   ([comment](docs/installation.md#dictation-without-a-whisper-server-package)). Tout le reste fonctionne.
 - **Pas encore sur extensions.gnome.org.** L'extension a besoin d'un service en arrière-plan et du programme du
@@ -120,7 +124,7 @@ recherche n'envoie rien tant que vous ne choisissez pas « Rechercher sur Google
 - **Favoris et historique viennent des navigateurs de la famille Chromium seulement** (Chrome, Chromium). Firefox
   n'est pas pris en charge.
 - **L'installateur ne parle qu'anglais.** L'interface du bureau est en anglais et en français.
-- **Version précoce (0.2.0).** Attendez-vous à quelques aspérités.
+- **Version précoce (0.2.1).** Attendez-vous à quelques aspérités.
 
 ## Installation
 
