@@ -22,8 +22,8 @@
 set -euo pipefail
 
 # Pinned release fetched by the one-line install. scripts/release.sh fills both values when a release is cut.
-RELEASE_VERSION=0.2.0
-RELEASE_SHA256='2769eb04cd3a037dac1183586821d819a34e7fb412f9903ba5a9845811ee739d'
+RELEASE_VERSION=0.2.1
+RELEASE_SHA256='b157c56c328917bc7e99fc3d3b028c8f094e3954f691d8f1cbf33c5a229fe5ce'
 RELEASE_URL="https://github.com/maximeallanic/omnishell/releases/download/v${RELEASE_VERSION}/omnishell-${RELEASE_VERSION}.tar.gz"
 REPO_URL=https://github.com/maximeallanic/omnishell
 
